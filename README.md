@@ -27,7 +27,7 @@ python3 -m venv --system-site-packages ~/amflow/venvs/picam
 ```
 
 ```bash
-~/amflow/venvs/picam/bin/pip install amflow-picam
+~/amflow/venvs/picam/bin/pip install "amflow-picam @ git+https://github.com/Additive-Manufacturing-Flow/amflow-picam.git@v0.1.0"
 ```
 
 ```bash
@@ -45,3 +45,15 @@ with the HTTP API unchanged; the AMFlow calibration app's `picam_http` backend t
 it as before. Changes: the default lock file moved from next to the script to
 `~/.config/amflow/`, `server_version` reads `amflow-picam <version> (api 2026-09-24.2)`,
 and Picamera2 is imported only when a camera is opened.
+
+## Network and privacy
+
+The server listens on all network interfaces. Its HTTP stream and metadata have no authentication or encryption. Anyone who can reach the port can view the camera. Run it on a trusted network, restrict access with a firewall, and avoid exposing it to the internet. Focus control requests are accepted only from localhost.
+
+## Development
+
+Install with `pip install -e ".[dev]"` and run `python -m pytest`. Tests use a fake camera and do not require Raspberry Pi hardware.
+
+## Citation and license
+
+See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the Apache 2.0 license.
