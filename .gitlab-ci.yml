@@ -1,0 +1,57 @@
+# amflow-picam CI. Pure Python and no camera needed: tests use a fake camera, and
+# the package has no pip dependencies (Picamera2 comes from the OS on the Pi).
+
+stages: [test, package, release]
+
+default:
+  image: python:3.11-slim
+  tags: [a40]
+
+variables:
+  GROUP_INDEX: "https://${AMFLOW_PYPI_READ_USER}:${AMFLOW_PYPI_READ_TOKEN}@gitlab.gwdg.de/api/v4/groups/91016/-/packages/pypi/simple"
+  DIST_NAME: amflow-picam
+
+tests:
+  stage: test
+  script:
+    - pip install -q -e ".[dev]" packaging
+    - python -m pytest -q
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: '$CI_COMMIT_TAG =~ /^amflow-picam-v[0-9]+\.[0-9]+\.[0-9]+$/'
+
+package-build:
+  stage: package
+  script:
+    - pip install -q build twine
+    - python -m build -q --outdir dist/
+    - python -m twine check dist/*
+    - python -m venv /tmp/smoke
+    - /tmp/smoke/bin/pip install -q dist/*.whl
+    - /tmp/smoke/bin/amflow-picam --version
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Same guards as the AMFlow publish jobs (amdatasetflow .gitlab-ci.yml, spec #1):
+# version match, never re-upload, smoke install from the GROUP index.
+publish:
+  stage: release
+  variables:
+    TAG_PREFIX: amflow-picam-v
+    PROJECT_INDEX: "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.gwdg.de/api/v4/projects/${CI_PROJECT_ID}/packages/pypi/simple"
+  script:
+    - pip install -q build twine packaging
+    - VERSION="${CI_COMMIT_TAG#"$TAG_PREFIX"}"
+    - python ci/release_tools.py check-version --tag "$CI_COMMIT_TAG" --prefix "$TAG_PREFIX" --pyproject pyproject.toml
+    - python -m build --outdir dist/
+    - python -m twine check dist/*
+    - python ci/release_tools.py not-published --index-url "$PROJECT_INDEX" --name "$DIST_NAME" --version "$VERSION"
+    - TWINE_USERNAME=gitlab-ci-token TWINE_PASSWORD="$CI_JOB_TOKEN" python -m twine upload --non-interactive --repository-url "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi" dist/*
+    - python -m venv /tmp/smoke
+    - /tmp/smoke/bin/pip install -q --no-cache-dir --index-url "$GROUP_INDEX" "${DIST_NAME}==${VERSION}"
+    - /tmp/smoke/bin/amflow-picam --version
+  needs: [tests]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^amflow-picam-v[0-9]+\.[0-9]+\.[0-9]+$/'
