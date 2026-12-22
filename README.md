@@ -1,59 +1,77 @@
 # amflow-picam
 
-A small HTTP server for a Raspberry Pi CSI camera (Camera Module 3 and others) built on
-Picamera2. It serves camera-streamer's URL shape, so OctoPrint and AMFlow can use it as
-a drop-in, and adds a focus API for calibration.
+A small HTTP server for Raspberry Pi CSI cameras, built on Picamera2. It provides
+JPEG snapshots, an MJPEG stream, camera metadata and focus controls. Its camera
+URLs are compatible with camera-streamer clients such as OctoPrint and AMFlow.
 
-| Request | What it does |
-|---|---|
-| `GET /?action=snapshot` | latest JPEG |
-| `GET /?action=stream` | MJPEG stream |
-| `GET /?action=metadata` | camera metadata of the next frame (JSON) |
-| `GET /?action=controls` | focus state, saved lock, lens limits, server version |
-| `POST /?action=focus&mode=manual&lens=<dioptres>[&persist=1]` | fixed focus; `persist=1` saves it as the lock, reapplied at every start (localhost only) |
-| `POST /?action=focus&mode=continuous` | continuous autofocus (localhost only) |
-| `POST /?action=unlock` | forget the saved lock, back to autofocus (localhost only) |
+## Requirements
 
-## Install
+- Raspberry Pi with a supported CSI camera and Raspberry Pi OS
+- Python 3.9 or later, Picamera2 and libcamera
+- A user account with access to the camera, typically through the `video` group
 
-Picamera2 and libcamera come from the operating system, not from pip:
+## Installation
+
+Install Picamera2 from the operating system and create a virtual environment that
+can access system packages. Then install the tagged release from GitHub.
 
 ```bash
 sudo apt install python3-picamera2
-```
-
-```bash
 python3 -m venv --system-site-packages ~/amflow/venvs/picam
-```
-
-```bash
 ~/amflow/venvs/picam/bin/pip install "amflow-picam @ git+https://github.com/Additive-Manufacturing-Flow/amflow-picam.git@v0.1.0"
 ```
+
+## Run
 
 ```bash
 ~/amflow/venvs/picam/bin/amflow-picam --port 8080 --width 1920 --height 1080 --fps 10
 ```
 
-The user running it needs to be in the `video` group. The saved focus lock lives in
-`~/.config/amflow/picam-controls.json` (`--controls` to change). On AMFlow stations,
-`amflow-station`'s `install.sh --camera picam` does all of this.
+On the Pi, open `http://localhost:8080/?action=stream` to view the stream or
+`http://localhost:8080/?action=snapshot` to get a JPEG. Use the Pi's network
+address in place of `localhost` when connecting from another device.
 
-## Origin
-
-Packaged from `picam_http.py` 2026-09-24.2 (station_prusa_mk4s_02, amflow-camera-calib)
-with the HTTP API unchanged; the AMFlow calibration app's `picam_http` backend talks to
-it as before. Changes: the default lock file moved from next to the script to
-`~/.config/amflow/`, `server_version` reads `amflow-picam <version> (api 2026-09-24.2)`,
-and Picamera2 is imported only when a camera is opened.
+Run `amflow-picam --help` for all options. A saved focus lock is stored in
+`~/.config/amflow/picam-controls.json` by default. Set `XDG_CONFIG_HOME` or use
+`--controls` to change its location.
 
 ## Network and privacy
 
-The server listens on all network interfaces. Its HTTP stream and metadata have no authentication or encryption. Anyone who can reach the port can view the camera. Run it on a trusted network, restrict access with a firewall, and avoid exposing it to the internet. Focus control requests are accepted only from localhost.
+The server listens on all network interfaces. Its HTTP stream and metadata have
+no authentication or encryption, so anyone who can reach the port can view the
+camera. Use a trusted network, restrict access with a firewall and avoid exposing
+the server to the internet. Focus control requests are accepted only from
+localhost.
+
+## HTTP API
+
+Requests use the root path with an `action` query parameter.
+
+| Method and action | Result |
+| --- | --- |
+| `GET ?action=snapshot` | Latest JPEG frame |
+| `GET ?action=stream` | MJPEG stream |
+| `GET ?action=metadata` | Camera metadata for the next frame |
+| `GET ?action=controls` | Focus state, saved lock, lens limits and server version |
+| `POST ?action=focus&mode=manual&lens=<dioptres>&persist=1` | Set and save a manual focus position |
+| `POST ?action=focus&mode=continuous` | Enable continuous autofocus |
+| `POST ?action=unlock` | Delete the saved focus lock and enable continuous autofocus |
+
+The `persist=1` parameter is optional. When supplied, the manual focus position
+is reapplied on startup. Focus controls require a camera with adjustable focus.
 
 ## Development
 
-Install with `pip install -e ".[dev]"` and run `python -m pytest`. Tests use a fake camera and do not require Raspberry Pi hardware.
+```bash
+pip install -e ".[dev]"
+python -m pytest
+```
 
-## Citation and license
+The tests use a fake camera and do not require Raspberry Pi hardware. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance.
 
-See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the Apache 2.0 license.
+## Origin and citation
+
+The server was packaged from `picam_http.py` version 2026-09-24.2 in the AMFlow
+camera calibration project, retaining its HTTP API. See [CITATION.cff](CITATION.cff)
+for citation metadata and [LICENSE](LICENSE) for the Apache 2.0 license.
