@@ -1,5 +1,12 @@
 # amflow-picam
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/amflow-picam-dark.svg">
+    <img src="docs/assets/amflow-picam-light.svg" alt="AMFlow PiCam logo" width="420">
+  </picture>
+</p>
+
 A small HTTP server for Raspberry Pi CSI cameras, built on Picamera2. It provides
 JPEG snapshots, an MJPEG stream, camera metadata and focus controls. Its camera
 URLs are compatible with camera-streamer clients such as OctoPrint and AMFlow.
